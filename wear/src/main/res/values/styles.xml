@@ -2,5 +2,6 @@
     <string name="app_name">Watch Control Pro</string>
     <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:windowSwipeToDismiss">false</item>
     </style>
 </resources>

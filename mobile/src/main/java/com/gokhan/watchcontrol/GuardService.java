@@ -45,6 +45,7 @@ public class GuardService extends Service implements SensorEventListener, Locati
             stopSelf();
             return START_NOT_STICKY;
         }
+        if (running && "refresh".equals(cmd)) foreground();
         if (!running) {
             if (!foreground()) { stopSelf(); return START_NOT_STICKY; }
             running = true;

@@ -31,6 +31,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.WindowManager;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -58,12 +59,16 @@ public class WatchActivity extends Activity implements MessageClient.OnMessageRe
     private LinearLayout page;
     private ScrollView scroll;
     private String screen = "home";
-    private String status = "";
-    private TextView statusView, sensorView;
-    private ImageView photo;
+    private TextView sensorView;
     private byte[] lastPhoto;
     private Dial dial;
     private int heart, steps, sosLeft;
+    private FrameLayout root;
+    private View popup;
+    private float downX, downY;
+    private boolean swiped;
+
+    private final Runnable noReply = () -> popup("Telefondan yanıt yok.\nTelefonda Watch Control Pro'yu bir kez açın ve pil kısıtlamasını kaldırın.", null);
 
     private final ChannelClient.ChannelCallback live = new ChannelClient.ChannelCallback() {
         @Override public void onChannelOpened(ChannelClient.Channel ch) {
@@ -75,9 +80,8 @@ public class WatchActivity extends Activity implements MessageClient.OnMessageRe
         @Override public void run() {
             if (--sosLeft <= 0) {
                 buzz(600);
-                status = "SOS gönderiliyor…";
-                send(Protocol.SOS, "");
                 show("home");
+                send(Protocol.SOS, "");
             } else {
                 buzz(80);
                 show("sos");
@@ -112,9 +116,68 @@ public class WatchActivity extends Activity implements MessageClient.OnMessageRe
     }
 
     @Override public void onBackPressed() {
+        if (popup != null) { closePopup(); return; }
         cancelSos();
-        if (screen.equals("home")) super.onBackPressed();
+        if (screen.equals("home")) finish();
         else show("home");
+    }
+
+    /** Sağa kaydırınca bir önceki ekrana döner. */
+    @Override public boolean dispatchTouchEvent(MotionEvent e) {
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            downX = e.getX();
+            downY = e.getY();
+            swiped = false;
+        } else if (!swiped && e.getActionMasked() == MotionEvent.ACTION_MOVE) {
+            float dx = e.getX() - downX;
+            if (dx > dp(60) && dx > 2 * Math.abs(e.getY() - downY)) {
+                swiped = true;
+                MotionEvent cancel = MotionEvent.obtain(e);
+                cancel.setAction(MotionEvent.ACTION_CANCEL);
+                super.dispatchTouchEvent(cancel);
+                cancel.recycle();
+                onBackPressed();
+                return true;
+            }
+        }
+        return swiped || super.dispatchTouchEvent(e);
+    }
+
+    /** Cevabı kaydırma konumundan bağımsız, tüm ekranı kaplayan kartta gösterir. */
+    private void popup(String message, byte[] jpeg) {
+        closePopup();
+        ScrollView s = new ScrollView(this);
+        s.setFillViewport(true);
+        s.setBackgroundColor(t.bg);
+        s.setClickable(true);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER);
+        box.setPadding(dp(22), dp(30), dp(22), dp(40));
+        if (jpeg != null) {
+            ImageView image = new ImageView(this);
+            image.setImageBitmap(BitmapFactory.decodeByteArray(jpeg, 0, jpeg.length));
+            image.setAdjustViewBounds(true);
+            box.addView(image, new LinearLayout.LayoutParams(-1, -2));
+        }
+        TextView m = text(message, 14, t.text);
+        m.setPadding(0, dp(8), 0, dp(12));
+        box.addView(m, new LinearLayout.LayoutParams(-1, -2));
+        TextView ok = text("Tamam", 14, contrast(t.accent));
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(t.accent);
+        g.setCornerRadius(dp(24));
+        ok.setBackground(g);
+        ok.setOnClickListener(v -> closePopup());
+        box.addView(ok, new LinearLayout.LayoutParams(dp(110), dp(44)));
+        s.addView(box);
+        popup = s;
+        root.addView(s);
+    }
+
+    private void closePopup() {
+        if (popup != null) root.removeView(popup);
+        popup = null;
     }
 
     private void cancelSos() {
@@ -124,6 +187,9 @@ public class WatchActivity extends Activity implements MessageClient.OnMessageRe
 
     // ---------------- iletişim ----------------
     private void send(String cmd, String arg) {
+        popup("Telefona gönderiliyor…", null);
+        main.removeCallbacks(noReply);
+        main.postDelayed(noReply, 8000);
         io.execute(() -> {
             try {
                 List<Node> nodes = Tasks.await(Wearable.getNodeClient(this).getConnectedNodes());
@@ -139,11 +205,8 @@ public class WatchActivity extends Activity implements MessageClient.OnMessageRe
 
     private void say(String s) {
         main.post(() -> {
-            status = s;
-            if (statusView != null) {
-                statusView.setText(s);
-                statusView.setVisibility(View.VISIBLE);
-            }
+            main.removeCallbacks(noReply);
+            popup(s, null);
         });
     }
 
@@ -155,7 +218,7 @@ public class WatchActivity extends Activity implements MessageClient.OnMessageRe
         } else if (Protocol.THUMB.equals(e.getPath())) {
             main.post(() -> {
                 lastPhoto = data;
-                showPhoto();
+                popup("Fotoğraf telefona kaydedildi", data);
             });
         } else if (Protocol.THEME.equals(e.getPath()) && data.length > 0) {
             getSharedPreferences("wcp", MODE_PRIVATE).edit().putInt("theme", data[0]).apply();
@@ -172,7 +235,7 @@ public class WatchActivity extends Activity implements MessageClient.OnMessageRe
                             .setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
                     .setBufferSizeInBytes(12800).build();
             track.play();
-            say("🔊 Canlı ses");
+            say("🔊 Canlı ses dinleniyor\nKapatmak için Güvenlik → Canlı ses kapat");
             byte[] buf = new byte[3200];
             int n;
             while ((n = in.read(buf)) > 0) track.write(buf, 0, n);
@@ -228,7 +291,6 @@ public class WatchActivity extends Activity implements MessageClient.OnMessageRe
 
     private void command(String label, String cmd) {
         button(label, t.card, () -> {
-            say("Gönderiliyor…");
             send(cmd, "");
         });
     }
@@ -241,7 +303,6 @@ public class WatchActivity extends Activity implements MessageClient.OnMessageRe
         t = Theme.get(getSharedPreferences("wcp", MODE_PRIVATE).getInt("theme", 0));
         dial = null;
         sensorView = null;
-        photo = null;
         scroll = new ScrollView(this);
         scroll.setBackgroundColor(t.bg);
         scroll.setFillViewport(true);
@@ -258,12 +319,14 @@ public class WatchActivity extends Activity implements MessageClient.OnMessageRe
             scroll.scrollBy(0, Math.round(d));
             return true;
         });
-        setContentView(scroll);
+        popup = null;
+        root = new FrameLayout(this);
+        root.addView(scroll);
+        setContentView(root);
         scroll.requestFocus();
 
         if (!name.equals("home") && !name.equals("sos")) add(text(title(name), 16, t.accent), -2, 0);
-        statusView = text(status, 12, t.accent2);
-        statusView.setVisibility(status.isEmpty() ? View.GONE : View.VISIBLE);
+        if (!name.equals("home") && !name.equals("sos")) button("‹ Geri", t.card, () -> show("home"));
 
         switch (name) {
             case "sos":
@@ -275,7 +338,6 @@ public class WatchActivity extends Activity implements MessageClient.OnMessageRe
                 });
                 break;
             case "phone":
-                add(statusView, -2, 6);
                 command("📍 Telefonu bul", Protocol.FIND);
                 command("⏹ Durdur", Protocol.STOP);
                 command("ℹ Telefon durumu", Protocol.STATUS);
@@ -284,11 +346,8 @@ public class WatchActivity extends Activity implements MessageClient.OnMessageRe
                 command("✓ Bağlantı testi", Protocol.PING);
                 break;
             case "guard":
-                add(statusView, -2, 6);
-                photo = new ImageView(this);
-                photo.setAdjustViewBounds(true);
-                add(photo, -2, 4);
-                showPhoto();
+                if (lastPhoto != null) button("🖼 Son fotoğraf", t.accent, () -> popup("Son fotoğraf", lastPhoto));
+                add(text("Kamera ve ses için önce telefonda Güvenlik ekranından izinleri açıp Korumayı başlatın.", 11, t.sub), -2, 4);
                 command("📷 Arka fotoğraf", Protocol.PHOTO_BACK);
                 command("🤳 Ön fotoğraf", Protocol.PHOTO_FRONT);
                 command("🎬 Video 20 sn", Protocol.VIDEO);
@@ -299,7 +358,6 @@ public class WatchActivity extends Activity implements MessageClient.OnMessageRe
                 command("⏹ Alarmı durdur", Protocol.STOP);
                 break;
             case "ir":
-                add(statusView, -2, 6);
                 String[][] keys = {{"🔴 Güç", "power"}, {"🔊 Ses +", "vol_up"}, {"🔉 Ses −", "vol_down"},
                         {"🔇 Sessiz", "mute"}, {"▲ Kanal +", "ch_up"}, {"▼ Kanal −", "ch_down"}};
                 for (String[] k : keys) button(k[0], t.card, () -> send(Protocol.IR, k[1]));
@@ -307,7 +365,6 @@ public class WatchActivity extends Activity implements MessageClient.OnMessageRe
             case "health":
                 sensorView = text("Ölçülüyor…", 17, t.text);
                 add(sensorView, -2, 8);
-                add(statusView, -2, 4);
                 button("Telefona kaydet", t.accent, () -> {
                     try {
                         send(Protocol.HEALTH, new JSONObject().put("hr", heart).put("steps", steps).toString());
@@ -325,7 +382,6 @@ public class WatchActivity extends Activity implements MessageClient.OnMessageRe
                         .getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY));
                 add(dial, -2, 0);
                 checkConnection();
-                add(statusView, -2, 0);
                 button("🆘 SOS", 0xFFD92D2D, () -> {
                     sosLeft = 6;
                     main.post(sosTick);
@@ -357,11 +413,6 @@ public class WatchActivity extends Activity implements MessageClient.OnMessageRe
         }
     }
 
-    private void showPhoto() {
-        if (photo != null && lastPhoto != null)
-            photo.setImageBitmap(BitmapFactory.decodeByteArray(lastPhoto, 0, lastPhoto.length));
-    }
-
     private void checkConnection() {
         Dial d = dial;
         io.execute(() -> {
@@ -390,7 +441,6 @@ public class WatchActivity extends Activity implements MessageClient.OnMessageRe
         if (result != RESULT_OK || data == null) return;
         List<String> r = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
         if (r != null && !r.isEmpty()) {
-            status = "“" + r.get(0) + "”";
             send(Protocol.VOICE, r.get(0));
         }
     }

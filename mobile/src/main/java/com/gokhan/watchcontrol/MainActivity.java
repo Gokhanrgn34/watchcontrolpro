@@ -178,6 +178,7 @@ public class MainActivity extends Activity implements LocationListener {
         s.setOnCheckedChangeListener((v, on) -> {
             Store.set(this, key, on);
             if (on && perms.length > 0) ask(perms);
+            refreshGuard();
         });
         parent.addView(s, gap(-1, -2, 4));
         if (desc != null) parent.addView(text(desc, 12, t.sub, false));
@@ -189,7 +190,13 @@ public class MainActivity extends Activity implements LocationListener {
         if (!need.isEmpty()) requestPermissions(need.toArray(new String[0]), 9);
     }
 
+    /** Koruma açıkken verilen yeni kamera/mikrofon izinlerini servise uygular. */
+    private void refreshGuard() {
+        if (GuardService.running) startForegroundService(new Intent(this, GuardService.class).putExtra("cmd", "refresh"));
+    }
+
     @Override public void onRequestPermissionsResult(int r, String[] p, int[] g) {
+        refreshGuard();
         show(screen);
     }
 
@@ -335,7 +342,7 @@ public class MainActivity extends Activity implements LocationListener {
         toggle(r, "Uzaktan video (20 sn)", null, "r_video", Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO);
         toggle(r, "Uzaktan ses kaydı (30 sn)", null, "r_audio", Manifest.permission.RECORD_AUDIO);
         toggle(r, "Canlı ses (en çok 2 dk)", "Saatin hoparlöründen dinlenir", "r_live", Manifest.permission.RECORD_AUDIO);
-        note("Değişiklik yaptıktan sonra korumayı kapatıp yeniden açın. Kullanım sırasında bildirim ve Android'in "
+        note("Kullanım sırasında bildirim ve Android'in "
                 + "yeşil kamera/mikrofon göstergesi görünür. Bu uygulamayı yalnızca kendi telefonunuzda kullanın.");
 
         section("TELEFONU BUL");

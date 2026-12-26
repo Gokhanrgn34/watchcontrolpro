@@ -36,8 +36,8 @@ final class Commands {
     }
 
     private static String remote(Context c, String pref, String cmd, String ok) {
-        if (!Store.is(c, pref)) return "Bu özellik telefonda kapalı (Güvenlik merkezi)";
-        if (!GuardService.running) return "Önce telefonda koruma modunu açın";
+        if (!Store.is(c, pref)) return "Bu özellik kapalı.\nTelefonda: Güvenlik → Uzaktan erişim bölümünden açın.";
+        if (!GuardService.running) return "Koruma modu kapalı.\nTelefonda: Güvenlik → Korumayı aç.";
         Store.log(c, "Uzaktan komut: " + cmd);
         c.startService(new Intent(c, GuardService.class).putExtra("cmd", cmd));
         return ok;
