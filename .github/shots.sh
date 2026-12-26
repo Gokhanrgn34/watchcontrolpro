@@ -5,6 +5,7 @@ if [ "$1" = wear ]; then APK=out/WatchControlPro-saat.apk; ACT=.WatchActivity
 else APK=out/WatchControlPro-telefon.apk; ACT=.MainActivity; fi
 adb install -g "$APK" || exit 1
 adb logcat -c
+if [ "$1" = wear ]; then sleep 90; fi
 for s in $2; do
   adb shell am force-stop com.gokhan.watchcontrol
   adb shell am start -W -n com.gokhan.watchcontrol/$ACT --es screen $s
@@ -22,5 +23,13 @@ if [ "$1" = mobile ]; then
   sleep 5
   adb exec-out screencap -p > shots/mobile-guard-on.png
   adb shell dumpsys activity services com.gokhan.watchcontrol | grep -E "ServiceRecord|isForeground" > shots/service.txt
+  # uzaktan komutları sına (emülatör kamerası/mikrofonu)
+  adb root; sleep 5
+  for c in photo_back:8 photo_front:8 video:28 audio:36; do
+    adb shell am start-foreground-service -n com.gokhan.watchcontrol/.GuardService --es cmd ${c%:*}
+    sleep ${c#*:}
+  done
+  adb shell cat /data/data/com.gokhan.watchcontrol/shared_prefs/wcp.xml > shots/prefs.txt
+  adb shell ls -lR /sdcard/Pictures/WatchControlPro /sdcard/Movies/WatchControlPro /sdcard/Music/WatchControlPro > shots/files.txt 2>&1
 fi
 adb logcat -d -s AndroidRuntime:E > shots/$1-crash.txt

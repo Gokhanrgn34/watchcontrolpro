@@ -300,7 +300,7 @@ public class WatchActivity extends Activity implements MessageClient.OnMessageRe
                 break;
             case "ir":
                 add(statusView, -2, 6);
-                String[][] keys = {{"⏻ Güç", "power"}, {"🔊 Ses +", "vol_up"}, {"🔉 Ses −", "vol_down"},
+                String[][] keys = {{"🔴 Güç", "power"}, {"🔊 Ses +", "vol_up"}, {"🔉 Ses −", "vol_down"},
                         {"🔇 Sessiz", "mute"}, {"▲ Kanal +", "ch_up"}, {"▼ Kanal −", "ch_down"}};
                 for (String[] k : keys) button(k[0], t.card, () -> send(Protocol.IR, k[1]));
                 break;

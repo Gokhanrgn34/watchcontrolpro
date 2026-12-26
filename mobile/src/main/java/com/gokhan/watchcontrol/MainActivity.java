@@ -172,8 +172,9 @@ public class MainActivity extends Activity implements LocationListener {
         s.setTextColor(t.text);
         s.setChecked(Store.is(this, key));
         s.setMinHeight(dp(44));
-        s.getThumbDrawable().setTint(t.accent);
-        s.getTrackDrawable().setTint(Art.alpha(t.accent, 110));
+        int[][] states = {{android.R.attr.state_checked}, {}};
+        s.setThumbTintList(new android.content.res.ColorStateList(states, new int[]{t.accent, 0xFF8A8F99}));
+        s.setTrackTintList(new android.content.res.ColorStateList(states, new int[]{Art.alpha(t.accent, 140), 0x558A8F99}));
         s.setOnCheckedChangeListener((v, on) -> {
             Store.set(this, key, on);
             if (on && perms.length > 0) ask(perms);
