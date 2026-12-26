@@ -1,0 +1,30 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.gokhan.watchcontrol'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.gokhan.watchcontrol'
+        minSdk 26
+        targetSdk 34
+        versionCode 1 + Integer.parseInt(System.getenv('GITHUB_RUN_NUMBER') ?: '0')
+        versionName '1.0.' + (System.getenv('GITHUB_RUN_NUMBER') ?: '0')
+    }
+    signingConfigs {
+        app {
+            storeFile rootProject.file('signing/wcp.jks')
+            storePassword 'watchcontrol'
+            keyAlias 'wcp'
+            keyPassword 'watchcontrol'
+        }
+    }
+    buildTypes {
+        debug { signingConfig signingConfigs.app }
+        release { signingConfig signingConfigs.app; minifyEnabled false }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    lint { checkReleaseBuilds false }
+}
+dependencies {
+    implementation project(':shared')
+    implementation 'com.google.android.gms:play-services-wearable:18.2.0'
+}
