@@ -1,0 +1,12 @@
+/sdcard/Movies/WatchControlPro:
+total 796
+-rwxrwx--- 1 u0_a184 media_rw 810769 2026-12-27 06:46 video_1798354010907.mp4
+
+/sdcard/Music/WatchControlPro:
+total 368
+-rwxrwx--- 1 u0_a184 media_rw 369546 2026-12-27 06:47 ses_1798354047337.m4a
+
+/sdcard/Pictures/WatchControlPro:
+total 128
+-rwxrwx--- 1 u0_a184 media_rw 61396 2026-12-27 06:46 foto_1798353974902.jpg
+-rwxrwx--- 1 u0_a184 media_rw 59081 2026-12-27 06:46 foto_1798353982729.jpg

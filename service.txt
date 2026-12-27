@@ -1,0 +1,2 @@
+  * ServiceRecord{724220 u0 com.gokhan.watchcontrol/.GuardService}
+    isForeground=true foregroundId=1 types=000000C8 foregroundNoti=Notification(channel=guard shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x62 color=0x00000000 actions=1 vis=PRIVATE)
