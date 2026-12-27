@@ -32,4 +32,9 @@ final class Link {
     static void theme(Context c) {
         send(c, Protocol.THEME, new byte[]{(byte) Store.p(c).getInt("theme", 0)});
     }
+
+    /** Saate komut gönderir (ör. canlı ses/konum başlat-durdur). */
+    static void toWatch(Context c, String cmd) {
+        send(c, Protocol.PCMD + cmd, new byte[0]);
+    }
 }

@@ -1,5 +1,6 @@
 package com.gokhan.watchcontrol;
 
+import android.os.Build;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -16,7 +17,11 @@ import java.nio.charset.StandardCharsets;
 /** Uygulama kapalıyken de tema, uyarı ve bağlantı kopmasını yakalar. */
 public class WatchListener extends WearableListenerService {
     @Override public void onMessageReceived(MessageEvent e) {
-        if (Protocol.THEME.equals(e.getPath()) && e.getData().length > 0) {
+        if (e.getPath().startsWith(Protocol.PCMD)) {
+            String cmd = e.getPath().substring(Protocol.PCMD.length());
+            Intent i = new Intent(this, WatchGuardService.class).putExtra("cmd", cmd);
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i);
+        } else if (Protocol.THEME.equals(e.getPath()) && e.getData().length > 0) {
             getSharedPreferences("wcp", MODE_PRIVATE).edit().putInt("theme", e.getData()[0]).apply();
         } else if (Protocol.REPLY.equals(e.getPath())) {
             String s = new String(e.getData(), StandardCharsets.UTF_8);

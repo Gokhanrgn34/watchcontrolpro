@@ -30,6 +30,7 @@ import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
+import com.gokhan.watchcontrol.shared.Protocol;
 import com.gokhan.watchcontrol.shared.Theme;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
@@ -52,6 +53,7 @@ public class MainActivity extends Activity implements LocationListener {
     private String aiAnswer = "Bir komut yazın ya da mikrofona dokunun.";
     private TextView gpsText, tripText;
     private RouteView route;
+    private Runnable liveTick;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -79,6 +81,7 @@ public class MainActivity extends Activity implements LocationListener {
     @Override protected void onPause() {
         super.onPause();
         if (!Trip.recording) stopGps();
+        if (liveTick != null) { Device.main.removeCallbacks(liveTick); liveTick = null; }
     }
 
     @Override protected void onDestroy() {
@@ -217,6 +220,7 @@ public class MainActivity extends Activity implements LocationListener {
     }
 
     private void show(String name) {
+        if (liveTick != null) { Device.main.removeCallbacks(liveTick); liveTick = null; }
         int keep = name.equals(screen) && scroll != null ? scroll.getScrollY() : 0;
         screen = name;
         gpsText = null;
@@ -398,6 +402,37 @@ public class MainActivity extends Activity implements LocationListener {
             Device.main.postDelayed(send, 5000);
         });
         button("112'yi tuşla", false, () -> Device.open(this, "tel:112"));
+
+        section("SAATTEN CANLI İZLEME (internet yeterli)");
+        boolean lw = Store.is(this, "watchListening");
+        button(lw ? "🔊 Saat sesini durdur" : "🎧 Saat sesini dinle ve kaydet", lw, () -> {
+            Store.set(this, "watchListening", !lw);
+            if (lw) startService(new Intent(this, WatchAudioService.class).setAction("stop"));
+            else Link.toWatch(this, Protocol.LISTEN_START);
+            show("guard");
+        });
+        note("Süre sınırı yoktur; elle durdurana kadar sürer. Kayıt otomatik olarak Müzik/WatchControlPro klasörüne kaydedilir.");
+        boolean lt = Store.is(this, "watchTracking");
+        button(lt ? "🧭 Saatin canlı konumunu durdur" : "🧭 Saatin canlı konumunu izle", lt, () -> {
+            Store.set(this, "watchTracking", !lt);
+            Link.toWatch(this, lt ? Protocol.LOC_STOP : Protocol.LOC_START);
+            show("guard");
+        });
+        String wl = Store.str(this, "watchLiveLoc");
+        if (!wl.isEmpty()) {
+            try {
+                JSONObject o = new JSONObject(wl);
+                long age = (System.currentTimeMillis() - o.optLong("time")) / 1000;
+                info(String.format("%.5f, %.5f  (±%.0f m)\n%d sn önce güncellendi", o.optDouble("lat"), o.optDouble("lon"),
+                        o.optDouble("acc"), age));
+                button("Haritada aç", false, () -> Device.open(this, "geo:0,0?q=" + o.optDouble("lat") + "," + o.optDouble("lon") + "(Saat)"));
+            } catch (Exception ignored) {}
+        }
+        note("Saat telefonla aynı Google hesabında ve saatte Bulut senkronizasyonu açıksa, yan yana olmanıza gerek kalmadan internet üzerinden de çalışır.");
+        if (lw || lt || !wl.isEmpty()) {
+            liveTick = () -> { if (screen.equals("guard")) show("guard"); };
+            Device.main.postDelayed(liveTick, 4000);
+        }
 
         section("KAYITLI ÇEKİMLER");
         JSONArray media = Store.list(this, "media");

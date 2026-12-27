@@ -356,6 +356,18 @@ public class WatchActivity extends Activity implements MessageClient.OnMessageRe
                 command("🔇 Canlı ses kapat", Protocol.LIVE_STOP);
                 command("🔔 Alarm çal", Protocol.FIND);
                 command("⏹ Alarmı durdur", Protocol.STOP);
+                if (WatchGuardService.listening || WatchGuardService.tracking)
+                    add(text("Telefon " + (WatchGuardService.listening && WatchGuardService.tracking ? "sesi ve konumu"
+                            : WatchGuardService.listening ? "sesi" : "konumu") + " dinliyor", 11, t.accent2), -2, 6);
+                if (!granted(android.Manifest.permission.RECORD_AUDIO) || !granted(android.Manifest.permission.ACCESS_FINE_LOCATION)) {
+                    add(text("Telefondan dinleme/konum için bu saatte izin gerekir.", 11, t.sub), -2, 6);
+                    button("İzinleri ver", t.card, () -> requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO,
+                            android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION}, 4));
+                }
+                button("🛑 Uzaktan izlemeyi durdur (bu saatte)", t.card, () -> {
+                    startService(new Intent(this, WatchGuardService.class).putExtra("cmd", "stop_all"));
+                    say("İzleme durduruldu");
+                });
                 break;
             case "ir":
                 String[][] keys = {{"🔴 Güç", "power"}, {"🔊 Ses +", "vol_up"}, {"🔉 Ses −", "vol_down"},
